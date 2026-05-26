@@ -1,0 +1,71 @@
+{
+  "telegram": {
+    "bot_token_env": "QUOTA_BOT_TOKEN",
+    "allowed_chat_id": -1001234567890
+  },
+  "schedule": {
+    "check_interval_seconds": 600,
+    "daily_reminder_time": "09:00"
+  },
+  "timezone": "UTC",
+  "state": {
+    "path": "state.json"
+  },
+  "providers": [
+    {
+      "provider_type": "new-api",
+      "instance_name": "newapi-main",
+      "accounts": [
+        {
+          "account_name": "account-a",
+          "base_url": "http://localhost:3001",
+          "username": "user_a@example.com",
+          "password_env": "NEWAPI_MAIN_ACCOUNT_A_PASSWORD",
+          "threshold": 500000,
+          "access_token_env": null
+        },
+        {
+          "account_name": "account-b",
+          "base_url": "http://localhost:3001",
+          "username": "user_b@example.com",
+          "password_env": "NEWAPI_MAIN_ACCOUNT_B_PASSWORD",
+          "threshold": 1000000,
+          "access_token_env": "NEWAPI_MAIN_ACCOUNT_B_ACCESS_TOKEN"
+        }
+      ]
+    },
+    {
+      "provider_type": "new-api",
+      "instance_name": "newapi-secondary",
+      "accounts": [
+        {
+          "account_name": "account-c",
+          "base_url": "http://localhost:3002",
+          "username": "user_c@example.com",
+          "password_env": "NEWAPI_SECONDARY_ACCOUNT_C_PASSWORD",
+          "threshold": 750000
+        }
+      ]
+    },
+    {
+      "provider_type": "sub2api",
+      "instance_name": "sub2api-us",
+      "accounts": [
+        {
+          "account_name": "account-d",
+          "base_url": "https://crs.example.com",
+          "email": "user_d@example.com",
+          "password_env": "SUB2API_US_ACCOUNT_D_PASSWORD",
+          "threshold": 10.0
+        },
+        {
+          "account_name": "account-e",
+          "base_url": "https://crs.example.com",
+          "email": "user_e@example.com",
+          "password_env": "SUB2API_US_ACCOUNT_E_PASSWORD",
+          "threshold": 25.50
+        }
+      ]
+    }
+  ]
+}
