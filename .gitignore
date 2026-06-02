@@ -31,6 +31,7 @@ htmlcov/
 # Project-specific
 config.json
 *.state.json
+start.sh
 
 # OMO internal
 .omo/
