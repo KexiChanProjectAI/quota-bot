@@ -77,6 +77,7 @@ class QuotaBot:
 
 /balance <instance> <account> — Check specific account balance
 /balances — Check all account balances
+/queryquota — Show all quotas in USD
 /status — Show monitoring status
 /help — Show this help message"""
         await self._reply(update, help_text)
@@ -378,7 +379,7 @@ class QuotaBot:
         self._app.add_handler(CommandHandler("balance", self.balance_command))
         self._app.add_handler(CommandHandler("balances", self.balances_command))
         self._app.add_handler(CommandHandler("status", self.status_command))
-
+        self._app.add_handler(CommandHandler("queryquota", self.balances_command))
         return self._app
 
     async def start(self) -> None:
