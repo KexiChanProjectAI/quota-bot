@@ -485,7 +485,7 @@ class TestAppStartupAndWiring:
                     assert app.bot is not None
                     # Verify job queue callbacks were registered
                     mock_job_queue.run_repeating.assert_called_once()
-                    mock_job_queue.run_daily.assert_called_once()
+                    assert mock_job_queue.run_daily.call_count == 2  # reminder + nightly report
 
                     # Shutdown
                     await app.shutdown()

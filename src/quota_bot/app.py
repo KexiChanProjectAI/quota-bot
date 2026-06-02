@@ -100,6 +100,12 @@ class App:
             time=time(hour=hour, minute=minute),
         )
 
+        # Schedule nightly quota report at 23:00 UTC+8
+        self.bot._app.job_queue.run_daily(
+            callback=self._run_nightly_report,
+            time=time(hour=23, minute=0),
+        )
+
         # Start Telegram polling
         await self.bot._app.updater.start_polling()
 
@@ -116,6 +122,32 @@ class App:
             return
         events = await self.monitor.run_daily_reminder_check()
         await self._on_alert_events(events)
+
+    async def _run_nightly_report(self, context: CallbackContext) -> None:
+        """JobQueue callback for nightly quota report at 23:00 UTC+8.
+
+        Queries ALL accounts and sends a formatted USD summary to Telegram.
+        """
+        if self.monitor is None or self.bot is None:
+            return
+        chat_id = self.config.telegram.allowed_chat_id
+        lines: list[str] = []
+        for identity_key, client in self.monitor._clients.items():
+            try:
+                await client.login()
+                balance = await client.get_balance()
+                threshold = self.monitor._get_threshold_for_identity(identity_key)
+                provider_type = identity_key.split(":")[0]
+                line = await self.bot._format_balance_line(identity_key, balance, threshold, provider_type, client)
+                lines.append(line)
+            except Exception as e:
+                from quota_bot.telegram_bot import _sanitize_for_display
+                lines.append(f"❌ {identity_key}\nError: {_sanitize_for_display(str(e))}")
+        if lines:
+            message = "📊 Nightly Quota Report\n\n" + "\n\n".join(lines)
+            await self.bot.send_message(chat_id=chat_id, text=message)
+        else:
+            await self.bot.send_message(chat_id=chat_id, text="📊 Nightly Quota Report\n\nNo accounts configured.")
 
     async def _on_alert_events(self, events: list) -> None:
         """Callback for monitor to dispatch alert events to Telegram.

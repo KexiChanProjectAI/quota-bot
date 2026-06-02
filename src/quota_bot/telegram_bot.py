@@ -77,7 +77,6 @@ class QuotaBot:
 
 /balance <instance> <account> — Check specific account balance
 /balances — Check all account balances
-/queryquota — Show all quotas in USD
 /status — Show monitoring status
 /help — Show this help message"""
         await self._reply(update, help_text)
@@ -237,6 +236,15 @@ class QuotaBot:
 
         await self._reply(update, "\n".join(lines))
 
+    async def send_message(self, chat_id: int, text: str) -> None:
+        """Send a plain text message to a chat."""
+        if self._app is None:
+            return
+        try:
+            await self._app.bot.send_message(chat_id=chat_id, text=text, disable_notification=True)
+        except Exception as e:
+            logger.error("Failed to send message to %d: %s", chat_id, e)
+
     async def send_alert(self, chat_id: int, event: AlertEvent) -> None:
         """Send an alert message to the configured chat.
 
@@ -379,7 +387,7 @@ class QuotaBot:
         self._app.add_handler(CommandHandler("balance", self.balance_command))
         self._app.add_handler(CommandHandler("balances", self.balances_command))
         self._app.add_handler(CommandHandler("status", self.status_command))
-        self._app.add_handler(CommandHandler("queryquota", self.balances_command))
+        self._app.add_handler(CommandHandler("status", self.status_command))
         return self._app
 
     async def start(self) -> None:
