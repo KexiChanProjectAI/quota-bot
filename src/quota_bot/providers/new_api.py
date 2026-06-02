@@ -52,6 +52,8 @@ class NewApiClient:
         self._password = password
         self._access_token = access_token
         self._session_token: str | None = None
+        self._user_id: int | None = None      # from login response data.id
+        self._cookie_auth: bool = False  # True when using old Cookie Session auth
         self._quota_per_unit: int | None = None
         self._client: httpx.AsyncClient | None = None
         self._login_lock = asyncio.Lock()
@@ -63,6 +65,24 @@ class NewApiClient:
     def _get_auth_token(self) -> str | None:
         """Get the current auth token (session token takes priority)."""
         return self._session_token or self._access_token
+
+    def _build_auth_headers(self) -> dict[str, str] | None:
+        """Build auth headers for the configured auth method.
+
+        Combines token (Authorization: Bearer) with the new-api-user header
+        required by old one-api forks for session-based auth.
+        Returns None when no auth info is available.
+        """
+        token = self._get_auth_token()
+        headers: dict[str, str] = {}
+
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+
+        if self._user_id is not None:
+            headers["new-api-user"] = str(self._user_id)
+
+        return headers if headers else None
 
     async def _ensure_client(self) -> httpx.AsyncClient:
         """Ensure HTTP client is initialized."""
@@ -80,7 +100,12 @@ class NewApiClient:
             self._client = None
 
     async def login(self, force: bool = False) -> None:
-        """POST /api/user/login, store session token or use access_token.
+        """POST /api/user/login, store session token and user ID.
+
+        Supports three authentication formats:
+          - New format: response contains data.token (lm_ session token)
+          - Old format (v0.12.x): no token, httpx stores Set-Cookie automatically
+          - The old one-api fork also requires new-api-user header with data.id
 
         If access_token is provided, skip login and use it directly.
         Raises Unsupported2FAError if 2FA is required.
@@ -94,7 +119,8 @@ class NewApiClient:
                 return
             if not force and self._session_token is not None:
                 return
-
+            if not force and self._cookie_auth:
+                return
             client = await self._ensure_client()
             identity = self._identity_key()
 
@@ -123,14 +149,21 @@ class NewApiClient:
                         raise Unsupported2FAError(f"{identity}: 2FA is required but not supported in v1")
 
                     token = response_data.get("token")
+                    user_id = response_data.get("id")
+                    if user_id is not None:
+                        self._user_id = user_id
                     if token:
                         self._session_token = token
-                        logger.info("%s: login successful", identity)
+                        self._cookie_auth = False
+                        logger.info("%s: login successful (lm_ token)", identity)
                     else:
-                        raise ProviderError(f"{identity}: login response missing token")
-
+                        # Old format: no token. httpx stores Set-Cookie from
+                        # login response automatically. Also need new-api-user
+                        # header with data.id for the old one-api auth middleware.
+                        self._session_token = None
+                        self._cookie_auth = True
+                        logger.info("%s: login successful (cookie session)", identity)
                     return
-
                 except httpx.HTTPStatusError as e:
                     if attempt < MAX_RETRIES:
                         await self._short_backoff(attempt)
@@ -208,10 +241,10 @@ class NewApiClient:
         client = await self._ensure_client()
         identity = self._identity_key()
 
-        token = self._get_auth_token()
-
-        # Determine headers - may be None if no token available
-        headers: dict[str, str] | None = {"Authorization": f"Bearer {token}"} if token else None
+        # Build auth headers — supports all formats:
+        # - lm_ token or access_token -> Authorization: Bearer
+        # - old Cookie Session (no token) -> new-api-user:<id> header
+        headers = self._build_auth_headers()
 
         for attempt in range(MAX_RETRIES + 1):
             try:
@@ -225,10 +258,9 @@ class NewApiClient:
                     if relogin_on_401 and attempt == 0:
                         logger.info("%s: got 401, attempting relogin", identity)
                         await self.login(force=True)
-                        token = self._get_auth_token()
-                        if token:
-                            headers = {"Authorization": f"Bearer {token}"}
-                            continue
+                        # Rebuild headers with refreshed auth
+                        headers = self._build_auth_headers()
+                        continue
                     raise ProviderError(f"{identity}: authentication failed (401)")
 
                 response.raise_for_status()
