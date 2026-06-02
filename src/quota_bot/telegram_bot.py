@@ -246,7 +246,7 @@ class QuotaBot:
             logger.error("Cannot send alert: application not initialized")
             return
 
-        message = self._format_alert_message(event)
+        message = await self._format_alert_message(event)
         try:
             await self._app.bot.send_message(
                 chat_id=chat_id,
@@ -270,15 +270,16 @@ class QuotaBot:
         status_text = "LOW ⚠️" if is_low else "OK"
 
         if provider_type == "new-api":
-            # Get USD display value
+            # Convert raw quota to USD for unified display
             try:
-                usd_display = await client.get_display_balance(int(balance))
-                balance_str = f"{balance:,} quota (≈ ${usd_display:.2f} USD)"
+                usd_balance = await client.get_display_balance(int(balance))
+                balance_str = f"${usd_balance:.2f} USD"
+                usd_threshold = await client.get_display_balance(int(threshold))
+                threshold_str = f"${usd_threshold:.2f} USD"
             except Exception:
                 balance_str = f"{balance:,} quota"
-            threshold_str = f"{threshold:,} quota"
+                threshold_str = f"{threshold:,} quota"
         else:
-            # sub2api - balance is already USD
             balance_str = f"${balance:.2f} USD"
             threshold_str = f"${threshold:.2f} USD"
 
@@ -300,46 +301,70 @@ class QuotaBot:
 
         if provider_type == "new-api":
             try:
-                usd_display = await client.get_display_balance(int(balance))
-                balance_str = f"{balance:,} quota (≈ ${usd_display:.2f} USD)"
+                usd = await client.get_display_balance(int(balance))
+                balance_str = f"${usd:.2f} USD"
             except Exception:
                 balance_str = f"{balance:,} quota"
         else:
             balance_str = f"${balance:.2f} USD"
-
         return f"{status_emoji} {identity_key}\n{balance_str}"
 
-    def _format_alert_message(self, event: AlertEvent) -> str:
-        """Format an alert event into a Telegram message."""
+    async def _format_alert_message(self, event: AlertEvent) -> str:
+        """Format an alert event into a Telegram message.
+
+        Converts new-api raw quota to USD for display when possible.
+        """
         identity_key = event.identity_key
 
-        if event.event_type == "low_crossing":
-            return (
-                f"⚠️ Low Balance Alert\n"
-                f"{identity_key}\n"
-                f"Balance: {event.balance} dropped below threshold {event.threshold}"
-            )
+        # Balance event types get USD conversion for new-api
+        if event.event_type in ("low_crossing", "daily_low_reminder", "recovered"):
+            provider_type = self._get_provider_type(identity_key) if ":" in identity_key else None
+            balance_str = await self._format_balance_value(event.balance, provider_type, identity_key)
+            threshold_str = await self._format_balance_value(event.threshold, provider_type, identity_key)
 
-        elif event.event_type == "daily_low_reminder":
-            return (
-                f"⏰ Daily Reminder\n{identity_key}\nBalance: {event.balance} still below threshold {event.threshold}"
-            )
-
-        elif event.event_type == "recovered":
-            return (
-                f"✅ Balance Recovered\n"
-                f"{identity_key}\n"
-                f"Balance: {event.balance} recovered above threshold {event.threshold}"
-            )
+            if event.event_type == "low_crossing":
+                return (
+                    f"⚠️ Low Balance Alert\n"
+                    f"{identity_key}\n"
+                    f"Balance: {balance_str} dropped below threshold {threshold_str}"
+                )
+            elif event.event_type == "daily_low_reminder":
+                return (
+                    f"⏰ Daily Reminder\n{identity_key}\n"
+                    f"Balance: {balance_str} still below threshold {threshold_str}"
+                )
+            elif event.event_type == "recovered":
+                return (
+                    f"✅ Balance Recovered\n"
+                    f"{identity_key}\n"
+                    f"Balance: {balance_str} recovered above threshold {threshold_str}"
+                )
 
         elif event.event_type == "provider_error_warning":
-            # Sanitize the message to ensure no secrets leak
             sanitized = _sanitize_for_display(event.message)
             return f"❌ Provider Error\n{identity_key}\n{sanitized}"
 
         else:
             return f"ℹ️ Alert\n{identity_key}\n{_sanitize_for_display(event.message)}"
 
+        return f"ℹ️ Alert\n{identity_key}\n{_sanitize_for_display(event.message)}"
+
+    async def _format_balance_value(self, value: float | int | None, provider_type: str | None, identity_key: str) -> str:
+        """Format a balance or threshold value with USD conversion for new-api."""
+        if value is None:
+            return str(value)
+        if provider_type == "new-api":
+            try:
+                client = self.monitor._clients.get(identity_key)
+                if client is not None:
+                    usd = await client.get_display_balance(int(value))
+                    return f"${usd:.2f} USD"
+            except Exception:
+                pass
+            return f"${value:,} quota (raw)"
+        elif provider_type == "sub2api":
+            return f"${value:.2f} USD"
+        return str(value)
     def create_application(self) -> Application:
         """Create the telegram-bot Application with handlers."""
         import os

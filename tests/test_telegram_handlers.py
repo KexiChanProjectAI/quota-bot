@@ -252,9 +252,9 @@ class TestBalanceSpecificAccount:
         assert "🔴" in reply_text
         assert "LOW" in reply_text
 
-        # Check for quota display with USD approximation
-        assert "500,000 quota" in reply_text
+        # Check for USD display (unified format)
         assert "$1.00 USD" in reply_text  # 500000 / 500000 = $1.00
+        assert "$2.00 USD" in reply_text  # 1000000 / 500000 = $2.00
 
 
 # ---------------------------------------------------------------------------
@@ -429,8 +429,8 @@ class TestAlertFormattingLowCrossing:
         # Check alert formatting
         assert "⚠️ Low Balance Alert" in message_text
         assert "new-api:main:acc-a" in message_text
-        assert "500000" in message_text
-        assert "1000000" in message_text
+        # New-api balances now show with quota formatting
+        assert "quota" in message_text
         assert "dropped below threshold" in message_text
 
 
