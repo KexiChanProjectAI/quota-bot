@@ -40,9 +40,7 @@ def create_test_config(
     sub2api_accounts: list[dict] | None = None,
 ) -> AppConfig:
     """Create a test configuration with minimal required fields."""
-    # Set up env vars for passwords
-    os.environ["TEST_PASSWORD"] = "test_password"
-    os.environ["TEST_ACCESS_TOKEN"] = "test_access_token"
+    # Set up env vars for the telegram bot token only
     os.environ["TEST_BOT_TOKEN"] = "test_bot_token_123"
 
     providers = []
@@ -57,9 +55,9 @@ def create_test_config(
                         account_name=acc["account_name"],
                         base_url=acc.get("base_url", "http://localhost:3001"),
                         username=acc.get("username", "testuser"),
-                        password_env="TEST_PASSWORD",
+                        password=acc.get("password", "test_password"),
                         threshold=acc.get("threshold", 1000000),
-                        access_token_env=acc.get("access_token_env"),
+                        access_token=acc.get("access_token"),
                     )
                 ],
             )
@@ -75,7 +73,7 @@ def create_test_config(
                         account_name=acc["account_name"],
                         base_url=acc.get("base_url", "https://crs.example.com"),
                         email=acc.get("email", "test@example.com"),
-                        password_env="TEST_PASSWORD",
+                        password=acc.get("password", "test_password"),
                         threshold=acc.get("threshold", 10.0),
                     )
                 ],

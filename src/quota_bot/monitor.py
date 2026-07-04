@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 
 from quota_bot.alerts import AlertEngine, AlertEvent
 from quota_bot.config import (
@@ -12,10 +11,13 @@ from quota_bot.config import (
     NewApiProviderConfig,
     Sub2ApiAccountConfig,
     Sub2ApiProviderConfig,
+    XixiApiAccountConfig,
+    XixiApiProviderConfig,
 )
 from quota_bot.providers.errors import ProviderError, Unsupported2FAError
 from quota_bot.providers.new_api import NewApiClient
 from quota_bot.providers.sub2api import Sub2ApiClient
+from quota_bot.providers.xixi_api import XixiApiClient
 from quota_bot.state import load_state, save_state
 
 logger = logging.getLogger(__name__)
@@ -27,7 +29,7 @@ class BalanceResult:
     identity_key: str
     balance: float | int
     threshold: float | int
-    provider_type: str  # "new-api" or "sub2api"
+    provider_type: str  # "new-api", "sub2api", or "xixi-api"
     instance_name: str
     account_name: str
 
@@ -39,7 +41,7 @@ class Monitor:
         self.config = config
         self.state = load_state(config.state.path)
         self.alert_engine = AlertEngine(self.state, config.timezone)
-        self._clients: dict[str, NewApiClient | Sub2ApiClient] = {}
+        self._clients: dict[str, NewApiClient | Sub2ApiClient | XixiApiClient] = {}
         self._setup_clients()
 
     def _setup_clients(self) -> None:
@@ -48,23 +50,29 @@ class Monitor:
             if isinstance(provider, NewApiProviderConfig):
                 for account in provider.accounts:
                     identity_key = provider.identity_key(account.account_name)
-                    password = os.environ[account.password_env]
-                    access_token = os.environ[account.access_token_env] if account.access_token_env else None
                     client = NewApiClient(
                         base_url=account.base_url,
                         username=account.username,
-                        password=password,
-                        access_token=access_token,
+                        password=account.password,
+                        access_token=account.access_token,
                     )
                     self._clients[identity_key] = client
             elif isinstance(provider, Sub2ApiProviderConfig):
                 for account in provider.accounts:
                     identity_key = provider.identity_key(account.account_name)
-                    password = os.environ[account.password_env]
                     client = Sub2ApiClient(
                         base_url=account.base_url,
                         email=account.email,
-                        password=password,
+                        password=account.password,
+                        instance_name=provider.instance_name,
+                    )
+                    self._clients[identity_key] = client
+            elif isinstance(provider, XixiApiProviderConfig):
+                for account in provider.accounts:
+                    identity_key = provider.identity_key(account.account_name)
+                    client = XixiApiClient(
+                        base_url=account.base_url,
+                        api_key=account.api_key,
                         instance_name=provider.instance_name,
                     )
                     self._clients[identity_key] = client
@@ -166,6 +174,8 @@ class Monitor:
                         return account.threshold  # raw quota integer
                     elif isinstance(account, Sub2ApiAccountConfig):
                         return account.threshold  # USD float
+                    elif isinstance(account, XixiApiAccountConfig):
+                        return account.threshold  # native-unit float
         raise ValueError(f"Unknown identity key: {identity_key}")
 
     def _get_provider_type_for_identity(self, identity_key: str) -> str:
@@ -174,6 +184,8 @@ class Monitor:
             return "new-api"
         elif identity_key.startswith("sub2api:"):
             return "sub2api"
+        elif identity_key.startswith("xixi-api:"):
+            return "xixi-api"
         raise ValueError(f"Unknown identity key format: {identity_key}")
 
     async def startup_check(self) -> list[AlertEvent]:
