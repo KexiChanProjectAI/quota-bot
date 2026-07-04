@@ -52,21 +52,6 @@ cat > "$ENV_FILE" << 'ENVEOF'
 
 # Telegram bot token
 QUOTA_BOT_TOKEN="8810211818:AAH3ZQtZWCk2ISs0kD9DD4CIfskgscDtUsw"
-
-# mdkj.lol — sub2api
-SUB2API_MDKJ_PASSWORD="UxZArVpAQ22tk8Q"
-
-# xixiapi.cc — sub2api
-SUB2API_XIXIAPI_PASSWORD="eKaGVvEQtZKyem6"
-
-# zzshu.cc — new-api (old one-api fork, requires new-api-user header)
-NEWAPI_ZZSHU_PASSWORD="AYfwxyUrYtD9Lg5"
-
-# api.proxy-ai.tech — new-api (old one-api fork)
-PROXY_AI_PASSWORD="3P2q66ASVsaEfDQ"
-
-# sub.kedaya.xyz — sub2api
-KEDAYA_PASSWORD="ud..iniPRRv59tX"
 ENVEOF
 
 chmod 600 "$ENV_FILE"
@@ -76,7 +61,7 @@ info "Env file created (root-only access)"
 # ── Create Config ────────────────────────────────────────────────────────────
 info "Creating config at $CONFIG_FILE..."
 
-# Write config with env var references
+# Write config with secrets embedded as plaintext
 cat > "$CONFIG_FILE" << 'CONFEOF'
 {
   "telegram": {
@@ -100,7 +85,7 @@ cat > "$CONFIG_FILE" << 'CONFEOF'
           "account_name": "mdkj-main",
           "base_url": "https://mdkj.lol",
           "email": "zenkethu@gmail.com",
-          "password_env": "SUB2API_MDKJ_PASSWORD",
+          "password": "UxZArVpAQ22tk8Q",
           "threshold": 0.04
         }
       ]
@@ -113,7 +98,7 @@ cat > "$CONFIG_FILE" << 'CONFEOF'
           "account_name": "xixiapi-main",
           "base_url": "https://xixiapi.cc",
           "email": "xixigpt@zenkexi.com",
-          "password_env": "SUB2API_XIXIAPI_PASSWORD",
+          "password": "eKaGVvEQtZKyem6",
           "threshold": 0.04
         }
       ]
@@ -126,7 +111,7 @@ cat > "$CONFIG_FILE" << 'CONFEOF'
           "account_name": "zzshu-main",
           "base_url": "https://zzshu.cc",
           "username": "zenkexi",
-          "password_env": "NEWAPI_ZZSHU_PASSWORD",
+          "password": "AYfwxyUrYtD9Lg5",
           "threshold": 15000
         }
       ]
@@ -139,7 +124,7 @@ cat > "$CONFIG_FILE" << 'CONFEOF'
           "account_name": "proxy-ai-main",
           "base_url": "https://api.proxy-ai.tech",
           "username": "zenkexi",
-          "password_env": "PROXY_AI_PASSWORD",
+          "password": "3P2q66ASVsaEfDQ",
           "threshold": 25000
         }
       ]
@@ -152,7 +137,7 @@ cat > "$CONFIG_FILE" << 'CONFEOF'
           "account_name": "kedaya-main",
           "base_url": "https://sub.kedaya.xyz",
           "email": "kedaya@zenkexi.com",
-          "password_env": "KEDAYA_PASSWORD",
+          "password": "ud..iniPRRv59tX",
           "threshold": 10.0
         }
       ]

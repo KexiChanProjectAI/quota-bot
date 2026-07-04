@@ -20,17 +20,17 @@
           "account_name": "account-a",
           "base_url": "http://localhost:3001",
           "username": "user_a@example.com",
-          "password_env": "NEWAPI_MAIN_ACCOUNT_A_PASSWORD",
+          "password": "CHANGE_ME_PASSWORD_A",
           "threshold": 500000,
-          "access_token_env": null
+          "access_token": null
         },
         {
           "account_name": "account-b",
           "base_url": "http://localhost:3001",
           "username": "user_b@example.com",
-          "password_env": "NEWAPI_MAIN_ACCOUNT_B_PASSWORD",
+          "password": "CHANGE_ME_PASSWORD_B",
           "threshold": 1000000,
-          "access_token_env": "NEWAPI_MAIN_ACCOUNT_B_ACCESS_TOKEN"
+          "access_token": "CHANGE_ME_ACCESS_TOKEN_B"
         }
       ]
     },
@@ -42,7 +42,7 @@
           "account_name": "account-c",
           "base_url": "http://localhost:3002",
           "username": "user_c@example.com",
-          "password_env": "NEWAPI_SECONDARY_ACCOUNT_C_PASSWORD",
+          "password": "CHANGE_ME_PASSWORD_C",
           "threshold": 750000
         }
       ]
@@ -55,15 +55,27 @@
           "account_name": "account-d",
           "base_url": "https://crs.example.com",
           "email": "user_d@example.com",
-          "password_env": "SUB2API_US_ACCOUNT_D_PASSWORD",
+          "password": "CHANGE_ME_PASSWORD_D",
           "threshold": 10.0
         },
         {
           "account_name": "account-e",
           "base_url": "https://crs.example.com",
           "email": "user_e@example.com",
-          "password_env": "SUB2API_US_ACCOUNT_E_PASSWORD",
+          "password": "CHANGE_ME_PASSWORD_E",
           "threshold": 25.50
+        }
+      ]
+    },
+    {
+      "provider_type": "xixi-api",
+      "instance_name": "xixiapi-example",
+      "accounts": [
+        {
+          "account_name": "account-f",
+          "base_url": "https://xixiapi.cc",
+          "api_key": "sk-CHANGE_ME_API_KEY",
+          "threshold": 5.0
         }
       ]
     }

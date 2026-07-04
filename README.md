@@ -4,7 +4,7 @@ Telegram bot that monitors LLM API account balances and sends threshold alerts.
 
 ## Features
 
-- Monitors new-api (LLMoxy) and sub2api provider balances
+- Monitors new-api (LLMoxy), sub2api, and xixi-api provider balances
 - Telegram notifications for low balance, daily reminders, and recovery
 - Configurable thresholds per account
 - Persistent alert state across restarts
@@ -32,17 +32,11 @@ pip install -e ".[dev]"
 cp config.example.json config.json
 ```
 
-2. Set environment variables for passwords and tokens:
+2. Set environment variables for the Telegram bot token and edit `config.json` to fill in your account credentials directly. Only the Telegram bot token stays as an env-var reference (via `telegram.bot_token_env`); all provider account credentials (passwords, access tokens, API keys) are now stored in plaintext in `config.json`.
 
 | Environment Variable | Description |
 |---------------------|-------------|
-| `QUOTA_BOT_TOKEN` | Telegram bot token |
-| `NEWAPI_MAIN_ACCOUNT_A_PASSWORD` | new-api account password |
-| `NEWAPI_MAIN_ACCOUNT_B_PASSWORD` | new-api account password |
-| `NEWAPI_MAIN_ACCOUNT_B_ACCESS_TOKEN` | optional new-api access token |
-| `NEWAPI_SECONDARY_ACCOUNT_C_PASSWORD` | new-api account password |
-| `SUB2API_US_ACCOUNT_D_PASSWORD` | sub2api account password |
-| `SUB2API_US_ACCOUNT_E_PASSWORD` | sub2api account password |
+| `QUOTA_BOT_TOKEN` | Telegram bot token (the only env var you need) |
 
 ## Threshold Configuration
 
@@ -51,6 +45,8 @@ cp config.example.json config.json
 - **new-api thresholds**: Use **raw quota** (integer), NOT USD. Default QuotaPerUnit is 500,000 = $1 USD. Example: threshold `500000` means alert when quota <= 500,000 (approx $1.00 USD).
 
 - **sub2api thresholds**: Use **USD balance** (float). Example: threshold `10.0` means alert when balance <= $10.00 USD.
+
+- **xixi-api thresholds**: Use the **native balance value** the API reports (NOT converted). Compared directly with `<=`. Unit defaults to `USD`; the actual unit is whatever the API returns. Example: threshold `5.0` means alert when balance <= 5.0 in the API-reported unit (typically USD).
 
 Do NOT convert new-api quota to USD for threshold setting -- the comparison is always in provider-native units.
 
@@ -95,6 +91,7 @@ python -m ruff format .
 | `config.py` | Pydantic config models and loader |
 | `providers/new_api.py` | NewApiClient (login, balance, status) |
 | `providers/sub2api.py` | Sub2ApiClient (login, balance, refresh) |
+| `providers/xixi_api.py` | XixiApiClient (bare API key balance, multi-endpoint fallback) |
 | `alerts.py` | AlertEngine (threshold comparison, event emission) |
 | `state.py` | Persistent alert state (JSON) |
 | `monitor.py` | Monitoring orchestration (periodic checks) |
@@ -130,14 +127,13 @@ Logs are sanitized: no passwords, tokens, cookies, or API keys appear in log out
 
 ## Protecting Secrets
 
-**IMPORTANT**: Never commit `config.json` or state files to version control. They may contain:
-- Telegram bot token references (via env var names)
-- Account password references (via env var names)
+**IMPORTANT**: `config.json` now contains ALL provider account credentials (passwords, access tokens, API keys) in **plaintext**. It is gitignored and **must NEVER be committed to version control**.
 
-Best practices:
-- Store secrets in environment variables, not in the JSON config file
-- Use `.env` files or a secret manager for production deployments
-- Add `config.json` and `*.state.json` to `.gitignore`
+- The only env-var-based secret is the Telegram bot token (via `telegram.bot_token_env`).
+- Every provider account password, access token, and API key is stored as a plaintext string field directly in `config.json`.
+- `config.json` is already in `.gitignore` — keep it that way and treat it like a secrets file.
+- Use `chmod 600` (or your secret manager of choice) to lock down the file on the host.
+- Back up `config.json` separately and securely; if leaked, rotate every credential listed in it.
 
 ## Finding Your Telegram Chat ID
 
