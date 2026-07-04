@@ -61,6 +61,8 @@ class QuotaBot:
             return "new-api"
         elif identity_key.startswith("sub2api:"):
             return "sub2api"
+        elif identity_key.startswith("xixi-api:"):
+            return "xixi-api"
         raise ValueError(f"Unknown identity key format: {identity_key}")
 
     async def _reply(self, update: Update, text: str) -> Message:
@@ -288,6 +290,10 @@ class QuotaBot:
             except Exception:
                 balance_str = f"{balance:,} quota"
                 threshold_str = f"{threshold:,} quota"
+        elif provider_type == "xixi-api":
+            unit = client.get_last_unit() if client is not None and hasattr(client, "get_last_unit") else "USD"
+            balance_str = f"{balance:.2f} {unit}"
+            threshold_str = f"{threshold:.2f} {unit}"
         else:
             balance_str = f"${balance:.2f} USD"
             threshold_str = f"${threshold:.2f} USD"
@@ -314,6 +320,9 @@ class QuotaBot:
                 balance_str = f"${usd:.2f} USD"
             except Exception:
                 balance_str = f"{balance:,} quota"
+        elif provider_type == "xixi-api":
+            unit = client.get_last_unit() if client is not None and hasattr(client, "get_last_unit") else "USD"
+            balance_str = f"{balance:.2f} {unit}"
         else:
             balance_str = f"${balance:.2f} USD"
         return f"{status_emoji} {identity_key}\n{balance_str}"
@@ -339,8 +348,7 @@ class QuotaBot:
                 )
             elif event.event_type == "daily_low_reminder":
                 return (
-                    f"⏰ Daily Reminder\n{identity_key}\n"
-                    f"Balance: {balance_str} still below threshold {threshold_str}"
+                    f"⏰ Daily Reminder\n{identity_key}\nBalance: {balance_str} still below threshold {threshold_str}"
                 )
             elif event.event_type == "recovered":
                 return (
@@ -358,7 +366,9 @@ class QuotaBot:
 
         return f"ℹ️ Alert\n{identity_key}\n{_sanitize_for_display(event.message)}"
 
-    async def _format_balance_value(self, value: float | int | None, provider_type: str | None, identity_key: str) -> str:
+    async def _format_balance_value(
+        self, value: float | int | None, provider_type: str | None, identity_key: str
+    ) -> str:
         """Format a balance or threshold value with USD conversion for new-api."""
         if value is None:
             return str(value)
@@ -373,7 +383,17 @@ class QuotaBot:
             return f"${value:,} quota (raw)"
         elif provider_type == "sub2api":
             return f"${value:.2f} USD"
+        elif provider_type == "xixi-api":
+            unit = "USD"
+            try:
+                client = self.monitor._clients.get(identity_key)
+                if client is not None and hasattr(client, "get_last_unit"):
+                    unit = client.get_last_unit()
+            except Exception:
+                pass
+            return f"{value:.2f} {unit}"
         return str(value)
+
     def create_application(self) -> Application:
         """Create the telegram-bot Application with handlers."""
         import os

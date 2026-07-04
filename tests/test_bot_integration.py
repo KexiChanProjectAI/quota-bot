@@ -49,9 +49,7 @@ def create_test_config(
     daily_reminder_time: str = "09:00",
 ) -> AppConfig:
     """Create a test configuration with minimal required fields."""
-    # Set up env vars for passwords
-    os.environ["TEST_PASSWORD"] = "test_password"
-    os.environ["TEST_ACCESS_TOKEN"] = "test_access_token"
+    # Set up env vars for the telegram bot token only
     os.environ["TEST_BOT_TOKEN"] = "test_bot_token_123"
 
     providers = []
@@ -66,9 +64,9 @@ def create_test_config(
                         account_name=acc["account_name"],
                         base_url=acc.get("base_url", "http://localhost:3001"),
                         username=acc.get("username", "testuser"),
-                        password_env="TEST_PASSWORD",
+                        password=acc.get("password", "test_password"),
                         threshold=acc.get("threshold", 1000000),
-                        access_token_env=acc.get("access_token_env"),
+                        access_token=acc.get("access_token"),
                     )
                 ],
             )
@@ -84,7 +82,7 @@ def create_test_config(
                         account_name=acc["account_name"],
                         base_url=acc.get("base_url", "https://crs.example.com"),
                         email=acc.get("email", "test@example.com"),
-                        password_env="TEST_PASSWORD",
+                        password=acc.get("password", "test_password"),
                         threshold=acc.get("threshold", 10.0),
                     )
                 ],
@@ -331,15 +329,10 @@ class TestProviderFailureDoesNotBlockHealthy:
 class TestDryRunConfigNoNetwork:
     def test_dry_run_config_no_network(self) -> None:
         """Dry-run-config should validate config without making network calls."""
-        # Set up required env vars
+        # Only the telegram bot token env var is needed now; provider account
+        # credentials are stored as plaintext in config.example.json.
         env = os.environ.copy()
         env["QUOTA_BOT_TOKEN"] = "test_bot_token_123"
-        env["NEWAPI_MAIN_ACCOUNT_A_PASSWORD"] = "test_password"
-        env["NEWAPI_MAIN_ACCOUNT_B_PASSWORD"] = "test_password"
-        env["NEWAPI_MAIN_ACCOUNT_B_ACCESS_TOKEN"] = "test_access_token"
-        env["NEWAPI_SECONDARY_ACCOUNT_C_PASSWORD"] = "test_password"
-        env["SUB2API_US_ACCOUNT_D_PASSWORD"] = "test_password"
-        env["SUB2API_US_ACCOUNT_E_PASSWORD"] = "test_password"
 
         # Run dry-run-config
         result = subprocess.run(
@@ -362,8 +355,8 @@ class TestDryRunConfigNoNetwork:
         assert "Config validation successful" in result.stderr
         # Config details go to stdout via print()
         assert "Config: config.example.json" in result.stdout
-        assert "Providers: 3" in result.stdout
-        assert "Accounts: 5" in result.stdout
+        assert "Providers: 4" in result.stdout
+        assert "Accounts: 6" in result.stdout
 
 
 # ---------------------------------------------------------------------------
