@@ -70,10 +70,6 @@ class TestValidMultiProviderConfig:
     def test_valid_multi_provider_config(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test loading a valid multi-provider config with identity keys."""
         monkeypatch.setenv("TEST_TOKEN", "test_token_value")
-        monkeypatch.setenv("PASSWORD_A", "pass_a")
-        monkeypatch.setenv("PASSWORD_B", "pass_b")
-        monkeypatch.setenv("EMAIL_C", "email_c@example.com")
-        monkeypatch.setenv("PASSWORD_C", "pass_c")
 
         data = {
             "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001234567890},
@@ -87,14 +83,14 @@ class TestValidMultiProviderConfig:
                             "account_name": "acc_a",
                             "base_url": "http://localhost:3001",
                             "username": "user_a",
-                            "password_env": "PASSWORD_A",
+                            "password": "pass_a",
                             "threshold": 500000,
                         },
                         {
                             "account_name": "acc_b",
                             "base_url": "http://localhost:3001",
                             "username": "user_b",
-                            "password_env": "PASSWORD_B",
+                            "password": "pass_b",
                             "threshold": 1000000,
                         },
                     ],
@@ -107,7 +103,7 @@ class TestValidMultiProviderConfig:
                             "account_name": "acc_c",
                             "base_url": "https://api.example.com",
                             "email": "email_c@example.com",
-                            "password_env": "PASSWORD_C",
+                            "password": "pass_c",
                             "threshold": 10.0,
                         },
                     ],
@@ -155,7 +151,6 @@ class TestInvalidProviderType:
     def test_invalid_provider_type(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that invalid provider type raises validation error."""
         monkeypatch.setenv("TEST_TOKEN", "test_token")
-        monkeypatch.setenv("PASS", "pass")
 
         data = {
             "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
@@ -182,8 +177,6 @@ class TestDuplicateProviderIdentityKey:
     def test_duplicate_identity_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that duplicate identity keys are detected."""
         monkeypatch.setenv("TEST_TOKEN", "test_token")
-        monkeypatch.setenv("PASS_A", "pass_a")
-        monkeypatch.setenv("PASS_B", "pass_b")
 
         data = {
             "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
@@ -196,7 +189,7 @@ class TestDuplicateProviderIdentityKey:
                             "account_name": "acc_a",
                             "base_url": "http://localhost:3001",
                             "username": "user_a",
-                            "password_env": "PASS_A",
+                            "password": "pass_a",
                             "threshold": 500000,
                         },
                     ],
@@ -209,7 +202,7 @@ class TestDuplicateProviderIdentityKey:
                             "account_name": "acc_a",
                             "base_url": "http://localhost:3001",
                             "username": "user_a2",
-                            "password_env": "PASS_B",
+                            "password": "pass_b",
                             "threshold": 600000,
                         },
                     ],
@@ -257,7 +250,6 @@ class TestNegativeThresholds:
     def test_negative_newapi_threshold(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that negative new-api thresholds are rejected."""
         monkeypatch.setenv("TEST_TOKEN", "test_token")
-        monkeypatch.setenv("PASS", "pass")
 
         data = {
             "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
@@ -270,7 +262,7 @@ class TestNegativeThresholds:
                             "account_name": "bad-account",
                             "base_url": "http://localhost:3001",
                             "username": "user",
-                            "password_env": "PASS",
+                            "password": "pass",
                             "threshold": -100,
                         },
                     ],
@@ -291,7 +283,6 @@ class TestNegativeThresholds:
     def test_negative_sub2api_threshold(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that negative sub2api thresholds are rejected."""
         monkeypatch.setenv("TEST_TOKEN", "test_token")
-        monkeypatch.setenv("PASS", "pass")
 
         data = {
             "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
@@ -304,7 +295,7 @@ class TestNegativeThresholds:
                             "account_name": "bad-account",
                             "base_url": "https://api.example.com",
                             "email": "user@example.com",
-                            "password_env": "PASS",
+                            "password": "pass",
                             "threshold": -5.50,
                         },
                     ],
@@ -336,49 +327,12 @@ class TestInvalidJSON:
         clean_config_file(f.name)
 
 
-class TestMissingEnvVarForPassword:
-    """Test 8: Missing env var for password — clear error naming the env var."""
-
-    def test_missing_password_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Test that missing password env vars raise clear error."""
-        # Set telegram token but NOT the password env var
-        monkeypatch.setenv("TEST_TOKEN", "test_token")
-        monkeypatch.delenv("MISSING_PASSWORD", raising=False)
-
-        data = {
-            "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
-            "providers": [
-                {
-                    "provider_type": "new-api",
-                    "instance_name": "test",
-                    "accounts": [
-                        {
-                            "account_name": "acc",
-                            "base_url": "http://localhost:3001",
-                            "username": "user",
-                            "password_env": "MISSING_PASSWORD",
-                            "threshold": 500000,
-                        },
-                    ],
-                },
-            ],
-        }
-
-        path, path_obj = write_config_file(data)
-        try:
-            with pytest.raises(ValueError, match="MISSING_PASSWORD"):
-                load_config(path)
-        finally:
-            clean_config_file(path)
-
-
 class TestThresholdValidation:
     """Additional tests for threshold validation edge cases."""
 
     def test_zero_threshold_is_valid(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that zero thresholds are valid (edge case)."""
         monkeypatch.setenv("TEST_TOKEN", "test_token")
-        monkeypatch.setenv("PASS", "pass")
 
         data = {
             "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
@@ -391,7 +345,7 @@ class TestThresholdValidation:
                             "account_name": "acc",
                             "base_url": "http://localhost:3001",
                             "username": "user",
-                            "password_env": "PASS",
+                            "password": "pass",
                             "threshold": 0,
                         },
                     ],
@@ -409,7 +363,6 @@ class TestThresholdValidation:
     def test_sub2api_zero_threshold_valid(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that zero USD thresholds are valid for sub2api."""
         monkeypatch.setenv("TEST_TOKEN", "test_token")
-        monkeypatch.setenv("PASS", "pass")
 
         data = {
             "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
@@ -422,7 +375,7 @@ class TestThresholdValidation:
                             "account_name": "acc",
                             "base_url": "https://api.example.com",
                             "email": "user@example.com",
-                            "password_env": "PASS",
+                            "password": "pass",
                             "threshold": 0.0,
                         },
                     ],
@@ -434,5 +387,122 @@ class TestThresholdValidation:
         try:
             config = load_config(path)
             assert config.providers[0].accounts[0].threshold == 0.0
+        finally:
+            clean_config_file(path)
+
+
+# ---------------------------------------------------------------------------
+# xixi-api config validation tests
+# ---------------------------------------------------------------------------
+
+
+class TestXixiApiProviderConfig:
+    """xixi-api provider config validation."""
+
+    def test_valid_xixi_api_config_loads(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A valid xixi-api provider block loads with the expected identity_key."""
+        monkeypatch.setenv("TEST_TOKEN", "test_token")
+
+        data = {
+            "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
+            "providers": [
+                {
+                    "provider_type": "xixi-api",
+                    "instance_name": "xixi-main",
+                    "accounts": [
+                        {
+                            "account_name": "acc_x",
+                            "api_key": "sk-fake-key",
+                            "threshold": 5.0,
+                        },
+                    ],
+                },
+            ],
+        }
+
+        path, path_obj = write_config_file(data)
+        try:
+            config = load_config(path)
+            identities = config.provider_identities()
+            assert "xixi-api:xixi-main:acc_x" in identities
+            # default base_url is xixiapi.cc
+            assert config.providers[0].accounts[0].base_url == "https://xixiapi.cc"
+        finally:
+            clean_config_file(path)
+
+    def test_xixi_api_negative_threshold_rejected(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Negative xixi-api thresholds are rejected."""
+        monkeypatch.setenv("TEST_TOKEN", "test_token")
+
+        data = {
+            "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
+            "providers": [
+                {
+                    "provider_type": "xixi-api",
+                    "instance_name": "xixi-main",
+                    "accounts": [
+                        {
+                            "account_name": "acc_x",
+                            "api_key": "sk-fake-key",
+                            "threshold": -1.0,
+                        },
+                    ],
+                },
+            ],
+        }
+
+        path, path_obj = write_config_file(data)
+        try:
+            with pytest.raises(ValueError) as exc_info:
+                load_config(path)
+            error_msg = str(exc_info.value)
+            assert "threshold must be >= 0" in error_msg
+            assert "xixi-api" in error_msg
+        finally:
+            clean_config_file(path)
+
+    def test_xixi_api_duplicate_identity_key_across_providers_rejected(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Duplicate identity key is rejected by validate_no_duplicate_identity_keys.
+
+        We use two xixi-api providers sharing the same (instance_name, account_name),
+        which produces two identical "xixi-api:shared:acc" identity keys. (Identity
+        keys are already distinguished across provider types by their prefix, so
+        only same-prefix duplicates trigger the validator — but the test pattern
+        from the existing duplicate-key test applies equally here.)
+        """
+        monkeypatch.setenv("TEST_TOKEN", "test_token")
+
+        data = {
+            "telegram": {"bot_token_env": "TEST_TOKEN", "allowed_chat_id": -1001},
+            "providers": [
+                {
+                    "provider_type": "xixi-api",
+                    "instance_name": "shared",
+                    "accounts": [
+                        {
+                            "account_name": "acc",
+                            "api_key": "sk-fake-key-1",
+                            "threshold": 5.0,
+                        },
+                    ],
+                },
+                {
+                    "provider_type": "xixi-api",
+                    "instance_name": "shared",
+                    "accounts": [
+                        {
+                            "account_name": "acc",
+                            "api_key": "sk-fake-key-2",
+                            "threshold": 5.0,
+                        },
+                    ],
+                },
+            ],
+        }
+
+        path, path_obj = write_config_file(data)
+        try:
+            with pytest.raises(ValueError, match="Duplicate provider identity keys"):
+                load_config(path)
         finally:
             clean_config_file(path)

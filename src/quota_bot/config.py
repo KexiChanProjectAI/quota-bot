@@ -29,9 +29,9 @@ class NewApiAccountConfig(BaseModel):
     account_name: str
     base_url: str  # e.g. "http://localhost:3001"
     username: str
-    password_env: str  # env var name for password
+    password: str  # plaintext password (config.json is gitignored)
     threshold: int  # raw quota integer; compared with <=
-    access_token_env: str | None = None  # optional, env var name for access token
+    access_token: str | None = None  # optional plaintext access token
 
     @field_validator("threshold")
     @classmethod
@@ -47,7 +47,7 @@ class Sub2ApiAccountConfig(BaseModel):
     account_name: str
     base_url: str  # e.g. "https://crs.example.com"
     email: str
-    password_env: str  # env var name for password
+    password: str  # plaintext password (config.json is gitignored)
     threshold: float  # USD balance; compared with <=
 
     @field_validator("threshold")
@@ -55,6 +55,22 @@ class Sub2ApiAccountConfig(BaseModel):
     def threshold_must_be_non_negative(cls, v: float) -> float:
         if v < 0.0:
             raise ValueError("threshold must be >= 0.0 for sub2api accounts (USD balance)")
+        return v
+
+
+class XixiApiAccountConfig(BaseModel):
+    """Account configuration for xixi-api provider (bare API key)."""
+
+    account_name: str
+    base_url: str = "https://xixiapi.cc"
+    api_key: str  # plaintext API key (config.json is gitignored)
+    threshold: float  # native balance value in whatever unit the API reports; compared with <=
+
+    @field_validator("threshold")
+    @classmethod
+    def threshold_must_be_non_negative(cls, v: float) -> float:
+        if v < 0.0:
+            raise ValueError("threshold must be >= 0.0 for xixi-api accounts (native unit balance)")
         return v
 
 
@@ -80,6 +96,17 @@ class Sub2ApiProviderConfig(BaseModel):
         return f"sub2api:{self.instance_name}:{account_name}"
 
 
+class XixiApiProviderConfig(BaseModel):
+    """Provider configuration for xixi-api instance."""
+
+    provider_type: Literal["xixi-api"] = "xixi-api"
+    instance_name: str
+    accounts: list[XixiApiAccountConfig]
+
+    def identity_key(self, account_name: str) -> str:
+        return f"xixi-api:{self.instance_name}:{account_name}"
+
+
 class StateConfig(BaseModel):
     """State persistence configuration."""
 
@@ -93,7 +120,11 @@ class AppConfig(BaseModel):
     schedule: ScheduleConfig = ScheduleConfig()
     timezone: str | None = None  # IANA timezone; None = system local
     state: StateConfig = StateConfig()
-    providers: list[Annotated[NewApiProviderConfig | Sub2ApiProviderConfig, Field(discriminator="provider_type")]]
+    providers: list[
+        Annotated[
+            NewApiProviderConfig | Sub2ApiProviderConfig | XixiApiProviderConfig, Field(discriminator="provider_type")
+        ]
+    ]
 
     @model_validator(mode="after")
     def validate_no_duplicate_identity_keys(self) -> AppConfig:
@@ -127,27 +158,6 @@ class AppConfig(BaseModel):
         token_env = self.telegram.bot_token_env
         if token_env not in os.environ:
             raise ValueError(f"Telegram bot token env var '{token_env}' is not set")
-        return self
-
-    @model_validator(mode="after")
-    def validate_env_vars_for_passwords(self) -> AppConfig:
-        """Validate that all password env vars are set for all accounts."""
-        missing: list[str] = []
-        for provider in self.providers:
-            for account in provider.accounts:
-                if account.password_env not in os.environ:
-                    missing.append(account.password_env)
-                # Check optional access token env var for new-api accounts
-                if (
-                    isinstance(account, NewApiAccountConfig)
-                    and account.access_token_env
-                    and account.access_token_env not in os.environ
-                ):
-                    missing.append(account.access_token_env)
-
-        if missing:
-            raise ValueError(f"Missing env vars for passwords/tokens: {missing}")
-
         return self
 
     def provider_identities(self) -> list[str]:
